@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Æthel Note</string>
+    <string name="widget_name">Æthel voice note</string>
+    <string name="widget_description">One tap to record a voice note for the steward</string>
+    <string name="widget_idle">Voice note</string>
+    <string name="widget_recording">Tap to stop</string>
+    <string name="channel_name">Recording</string>
+    <string name="notif_title">Recording voice note</string>
+    <string name="notif_text">For the Æthel steward</string>
+    <string name="action_stop">Save</string>
+    <string name="action_discard">Discard</string>
+    <string name="saved">Voice note saved (%1$s)</string>
+    <string name="discarded">Voice note discarded</string>
+    <string name="too_short">Too short, not saved</string>
+    <string name="failed">Could not record: %1$s</string>
+    <string name="need_mic">Æthel Note needs the microphone to record</string>
+</resources>

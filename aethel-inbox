@@ -1,0 +1,11 @@
+#!/usr/bin/env bash
+# Æthel Voice Recorder — phone voice notes → steward inbox
+# Usage: ./aethel-inbox [--watch] [--phone-inbox DIR] [--steward-inbox DIR] [--no-draft]
+set -euo pipefail
+DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+PY="$DIR/.venv/bin/python3"
+if [[ ! -x "$PY" ]]; then
+    echo "Run ./install.sh first to set up dependencies (transcription needs them)." >&2
+    PY="$(command -v python3)"
+fi
+exec "$PY" "$DIR/inbox.py" "$@"

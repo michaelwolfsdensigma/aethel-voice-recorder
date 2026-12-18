@@ -118,6 +118,73 @@ Output: `<recording>.reflection.md` beside the recording.
 
 ---
 
+## Phone voice notes for the steward
+
+A one-tap Android widget records a voice note. The phone keeps it until your laptop
+is awake, then the laptop transcribes it and drops it into the Æthel steward's inbox.
+
+```
+phone widget ──► Recordings/Aethel Inbox ──(Syncthing)──► ~/Sync/Aethel Inbox
+                                                              │  aethel-inbox --watch
+                                                              ▼
+                                         ~/Aethel/steward/inbox/aethel_…/note.json
+```
+
+### 1. Install the app on the phone (Android 12+)
+
+1. On GitHub, open **Actions → Android voice-note app**, choose the latest green run and
+   download the **aethel-note-apk** artifact (a zip containing `aethel-note.apk`).
+2. Copy `aethel-note.apk` to the phone, open it and allow installing from that source.
+3. Open **Æthel Note** once and allow the microphone and notifications.
+4. Long-press the Home Screen → **Widgets** → **Æthel voice note**, and drag it out.
+
+Tap the widget to start recording (it turns red and shows a timer); tap again to
+save. The notification also has **Save** and **Discard**. Tapping the app icon
+does the same as the widget. Notes are saved as
+`Recordings/Aethel Inbox/aethel_YYYYMMDD_HHMMSS.m4a`.
+
+### 2. Sync the folder to the laptop
+
+Recommended: [Syncthing](https://syncthing.net) on the laptop and Syncthing-Fork on
+the phone. Share the phone's `Recordings/Aethel Inbox` folder to the laptop at
+`~/Sync/Aethel Inbox`. It syncs directly whenever both are awake and on a network.
+Any other folder-sync app that mirrors the folder to the laptop (for example FolderSync
+to Google Drive or Dropbox, with the desktop client) works too: point `--phone-inbox` at
+the synced copy.
+
+### 3. Hand notes to the steward
+
+```bash
+./aethel-inbox                      # process everything new once
+./aethel-inbox --watch              # keep watching
+./aethel-inbox --install-service    # run --watch as a systemd user service
+```
+
+| Option | Default |
+|---|---|
+| `--phone-inbox DIR` / `$AETHEL_PHONE_INBOX` | `~/Sync/Aethel Inbox` |
+| `--steward-inbox DIR` / `$AETHEL_STEWARD_INBOX` | `~/Aethel/steward/inbox` |
+| `--no-draft` | transcript only, skip the Ollama draft |
+| `--no-transcribe` | deliver the audio only |
+| `--archive` | move handled notes into `processed/` in the phone inbox |
+
+Each note arrives as its own folder, renamed into place in one step so the steward
+never sees half a note:
+
+```
+~/Aethel/steward/inbox/aethel_20261218_041300/
+    note.json                                manifest (status "new", transcript, times)
+    aethel_20261218_041300.m4a               original from the phone
+    aethel_20261218_041300.flac              converted audio
+    aethel_20261218_041300.reflection.md     transcript, energy read, drafted note
+```
+
+If transcription fails the note is still delivered, with `"transcript": null` and the
+error in `note.json`. Handled notes are recorded in `~/.local/state/aethel/inbox-ledger.json`,
+so each one is delivered once.
+
+---
+
 ## Install modes at a glance
 
 | Feature | Lite | Full |
@@ -146,6 +213,9 @@ aethel-voice-recorder/
 │   └── prosody_probe.py        Prosody + emotion analysis
 ├── aethel-recorder             Launcher → TUI
 ├── aethel-transcribe           Launcher → transcriber
+├── inbox.py                    Phone voice notes → steward inbox
+├── aethel-inbox                Launcher → inbox watcher
+├── android/                    Æthel Note: one-tap voice-note widget (Android)
 ├── install.sh                  Installer (--lite / --cpu flags)
 ├── requirements-lite.txt
 └── requirements-full.txt
