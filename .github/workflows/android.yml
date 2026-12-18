@@ -7,6 +7,9 @@ on:
       - ".github/workflows/android.yml"
   workflow_dispatch:
 
+permissions:
+  contents: write
+
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -30,3 +33,12 @@ jobs:
         with:
           name: aethel-note-apk
           path: android/aethel-note.apk
+      - name: Publish as the "aethel-note-latest" release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release delete aethel-note-latest --yes --cleanup-tag || true
+          gh release create aethel-note-latest aethel-note.apk \
+            --target "${{ github.sha }}" --prerelease \
+            --title "Æthel Note (latest build)" \
+            --notes "Built from ${{ github.ref_name }} at ${{ github.sha }}. Download aethel-note.apk on the phone and open it to install."
