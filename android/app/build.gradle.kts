@@ -9,10 +9,10 @@ android {
 
     defaultConfig {
         applicationId = "org.aethel.voicenote"
-        minSdk = 31          // Android 12+: Recordings/ folder + modern widget APIs
+        minSdk = 26          // Android 8+
         targetSdk = 35
-        versionCode = 1
-        versionName = "1.0"
+        versionCode = 2
+        versionName = "1.1"
     }
 
     signingConfigs {

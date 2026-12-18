@@ -130,7 +130,7 @@ phone widget ──► Recordings/Aethel Inbox ──(Syncthing)──► ~/Sync
                                          ~/Aethel/steward/inbox/aethel_…/note.json
 ```
 
-### 1. Install the app on the phone (Android 12+)
+### 1. Install the app on the phone (Android 8+)
 
 1. On GitHub, open **Actions → Android voice-note app**, choose the latest green run and
    download the **aethel-note-apk** artifact (a zip containing `aethel-note.apk`).
@@ -141,12 +141,13 @@ phone widget ──► Recordings/Aethel Inbox ──(Syncthing)──► ~/Sync
 Tap the widget to start recording (it turns red and shows a timer); tap again to
 save. The notification also has **Save** and **Discard**. Tapping the app icon
 does the same as the widget. Notes are saved as
-`Recordings/Aethel Inbox/aethel_YYYYMMDD_HHMMSS.m4a`.
+`Recordings/Aethel Inbox/aethel_YYYYMMDD_HHMMSS.m4a` (Android 12 and later) or
+`Music/Aethel Inbox/…` (Android 8–11).
 
 ### 2. Sync the folder to the laptop
 
 Recommended: [Syncthing](https://syncthing.net) on the laptop and Syncthing-Fork on
-the phone. Share the phone's `Recordings/Aethel Inbox` folder to the laptop at
+the phone. Share the phone's `Aethel Inbox` folder to the laptop at
 `~/Sync/Aethel Inbox`. It syncs directly whenever both are awake and on a network.
 Any other folder-sync app that mirrors the folder to the laptop (for example FolderSync
 to Google Drive or Dropbox, with the desktop client) works too: point `--phone-inbox` at

@@ -9,26 +9,33 @@ import android.content.ContentValues
 import android.content.Intent
 import android.content.pm.ServiceInfo
 import android.media.MediaRecorder
+import android.media.MediaScannerConnection
 import android.net.Uri
+import android.os.Build
+import android.os.Environment
 import android.os.IBinder
 import android.os.ParcelFileDescriptor
 import android.os.SystemClock
 import android.provider.MediaStore
 import android.widget.Toast
+import java.io.File
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
 /**
- * Records one voice note into  Recordings/Aethel Inbox/aethel_YYYYMMDD_HHMMSS.m4a
- * on the phone's shared storage. The file stays "pending" (invisible to other
- * apps, so a sync app never grabs half a note) until recording stops.
+ * Records one voice note as aethel_YYYYMMDD_HHMMSS.m4a into the phone's shared
+ * storage: Recordings/Aethel Inbox on Android 12+, Music/Aethel Inbox before.
+ * Until recording stops the file is hidden (MediaStore "pending" on Android 10+,
+ * a dot-named .part file before), so a sync app never grabs half a note.
  */
 class RecordService : Service() {
 
     private var recorder: MediaRecorder? = null
     private var pfd: ParcelFileDescriptor? = null
     private var uri: Uri? = null
+    private var partFile: File? = null      // Android 8–9 only
+    private var finalFile: File? = null
 
     override fun onBind(intent: Intent?): IBinder? = null
 
@@ -45,21 +52,17 @@ class RecordService : Service() {
     private fun start() {
         if (recorder != null) return
         startedAt = SystemClock.elapsedRealtime()
-        startForeground(NOTIF_ID, buildNotification(), ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE)
+        if (Build.VERSION.SDK_INT >= 29) {
+            startForeground(NOTIF_ID, buildNotification(), ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE)
+        } else {
+            startForeground(NOTIF_ID, buildNotification())
+        }
         try {
             val name = "aethel_" + SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(Date()) + ".m4a"
-            val values = ContentValues().apply {
-                put(MediaStore.Audio.Media.DISPLAY_NAME, name)
-                put(MediaStore.Audio.Media.MIME_TYPE, "audio/mp4")
-                put(MediaStore.Audio.Media.RELATIVE_PATH, INBOX_PATH)
-                put(MediaStore.Audio.Media.IS_PENDING, 1)
-            }
-            val collection = MediaStore.Audio.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY)
-            val u = contentResolver.insert(collection, values) ?: error("storage refused the new file")
-            uri = u
-            val fd = contentResolver.openFileDescriptor(u, "w") ?: error("could not open the new file")
+            val fd = if (Build.VERSION.SDK_INT >= 29) openMediaStore(name) else openLegacy(name)
             pfd = fd
-            recorder = MediaRecorder(this).apply {
+            val rec = if (Build.VERSION.SDK_INT >= 31) MediaRecorder(this) else @Suppress("DEPRECATION") MediaRecorder()
+            recorder = rec.apply {
                 setAudioSource(MediaRecorder.AudioSource.MIC)
                 setOutputFormat(MediaRecorder.OutputFormat.MPEG_4)
                 setAudioEncoder(MediaRecorder.AudioEncoder.AAC)
@@ -80,6 +83,30 @@ class RecordService : Service() {
             toast(getString(R.string.failed, e.message ?: e.javaClass.simpleName))
             cleanup(keep = false)
         }
+    }
+
+    private fun openMediaStore(name: String): ParcelFileDescriptor {
+        val values = ContentValues().apply {
+            put(MediaStore.Audio.Media.DISPLAY_NAME, name)
+            put(MediaStore.Audio.Media.MIME_TYPE, "audio/mp4")
+            put(MediaStore.Audio.Media.RELATIVE_PATH, inboxPath())
+            put(MediaStore.Audio.Media.IS_PENDING, 1)
+        }
+        val collection = MediaStore.Audio.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY)
+        val u = contentResolver.insert(collection, values) ?: error("storage refused the new file")
+        uri = u
+        return contentResolver.openFileDescriptor(u, "w") ?: error("could not open the new file")
+    }
+
+    @Suppress("DEPRECATION")
+    private fun openLegacy(name: String): ParcelFileDescriptor {
+        val dir = File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_MUSIC), "Aethel Inbox")
+        if (!dir.isDirectory && !dir.mkdirs()) error("could not create ${dir.path}")
+        val part = File(dir, ".$name.part")
+        partFile = part
+        finalFile = File(dir, name)
+        return ParcelFileDescriptor.open(part,
+            ParcelFileDescriptor.MODE_CREATE or ParcelFileDescriptor.MODE_TRUNCATE or ParcelFileDescriptor.MODE_WRITE_ONLY)
     }
 
     private fun finish(keep: Boolean) {
@@ -118,6 +145,16 @@ class RecordService : Service() {
             }
         }
         uri = null
+        partFile?.let { part ->
+            val dest = finalFile
+            if (keep && dest != null && part.renameTo(dest)) {
+                MediaScannerConnection.scanFile(this, arrayOf(dest.path), arrayOf("audio/mp4"), null)
+            } else {
+                part.delete()
+            }
+        }
+        partFile = null
+        finalFile = null
         isRecording = false
         RecordWidget.refreshAll(this)
         stopForeground(STOP_FOREGROUND_REMOVE)
@@ -140,7 +177,7 @@ class RecordService : Service() {
             this, req, Intent(this, RecordService::class.java).setAction(a),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
         )
-        return Notification.Builder(this, CHANNEL)
+        val builder = Notification.Builder(this, CHANNEL)
             .setSmallIcon(R.drawable.ic_notif)
             .setContentTitle(getString(R.string.notif_title))
             .setContentText(getString(R.string.notif_text))
@@ -149,8 +186,8 @@ class RecordService : Service() {
             .setOngoing(true)
             .addAction(Notification.Action.Builder(null, getString(R.string.action_stop), action(ACTION_STOP, 1)).build())
             .addAction(Notification.Action.Builder(null, getString(R.string.action_discard), action(ACTION_DISCARD, 2)).build())
-            .setForegroundServiceBehavior(Notification.FOREGROUND_SERVICE_IMMEDIATE)
-            .build()
+        if (Build.VERSION.SDK_INT >= 31) builder.setForegroundServiceBehavior(Notification.FOREGROUND_SERVICE_IMMEDIATE)
+        return builder.build()
     }
 
     private fun toast(msg: String) = Toast.makeText(applicationContext, msg, Toast.LENGTH_SHORT).show()
@@ -159,7 +196,8 @@ class RecordService : Service() {
         const val ACTION_START = "org.aethel.voicenote.START"
         const val ACTION_STOP = "org.aethel.voicenote.STOP"
         const val ACTION_DISCARD = "org.aethel.voicenote.DISCARD"
-        const val INBOX_PATH = "Recordings/Aethel Inbox/"
+        /** Where notes land in shared storage; Recordings/ only exists from Android 12. */
+        fun inboxPath() = if (Build.VERSION.SDK_INT >= 31) "Recordings/Aethel Inbox/" else "Music/Aethel Inbox/"
         private const val CHANNEL = "recording"
         private const val NOTIF_ID = 7
         private const val MAX_DURATION_MS = 60 * 60 * 1000   // one hour safety stop

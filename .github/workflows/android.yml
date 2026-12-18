@@ -29,6 +29,11 @@ jobs:
         run: gradle --no-daemon assembleRelease
       - name: Rename APK
         run: cp app/build/outputs/apk/release/app-release.apk aethel-note.apk
+      - name: Check the APK installs cleanly (signature, min Android version)
+        run: |
+          BT="$ANDROID_HOME/build-tools/$(ls "$ANDROID_HOME/build-tools" | sort -V | tail -1)"
+          "$BT/apksigner" verify --verbose --print-certs aethel-note.apk
+          "$BT/aapt2" dump badging aethel-note.apk | grep -E "^(package|sdkVersion|targetSdkVersion)"
       - uses: actions/upload-artifact@v4
         with:
           name: aethel-note-apk
